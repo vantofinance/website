@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+:root {
+  --background: #050505;
+  --foreground: #ededed;
+  --surface: #0c0c0c;
+  --surface-2: #141414;
+  --surface-3: #1c1c1c;
+  --border: #1f1f1f;
+  --border-strong: #2a2a2a;
+  --muted: #8a8a8a;
+  --muted-2: #5a5a5a;
+  --brand: #bfff00;
+  --brand-from: #8ed600;
+  --brand-via: #bfff00;
+  --brand-to: #e2ff6b;
+  --brand-deep: #2a3a10;
+  --brand-tint: #dcf3a8;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-from: var(--brand-from);
+  --color-brand-via: var(--brand-via);
+  --color-brand-to: var(--brand-to);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+}
+
+.brand-gradient {
+  background-image: linear-gradient(
+    90deg,
+    var(--brand-from) 0%,
+    var(--brand-via) 50%,
+    var(--brand-to) 100%
+  );
+}
+
+.brand-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--brand-from) 0%,
+    var(--brand-via) 50%,
+    var(--brand-to) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-radial-ember {
+  background:
+    radial-gradient(
+      1100px 520px at 50% -120px,
+      rgba(191, 255, 0, 0.18) 0%,
+      rgba(191, 255, 0, 0.05) 38%,
+      rgba(0, 0, 0, 0) 70%
+    ),
+    #050505;
+}
+
+@keyframes caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.caret::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  background: currentColor;
+  vertical-align: -0.15em;
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes marquee-slide {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  animation: marquee-slide 38s linear infinite;
+}
+
+::selection {
+  background: rgba(191, 255, 0, 0.35);
+  color: #0a0a0a;
+}
+
+/* Subtle scrollbars in dark theme */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: #1f1f1f; border-radius: 8px; }
+*::-webkit-scrollbar-thumb:hover { background: #2a2a2a; }
+*::-webkit-scrollbar-track { background: transparent; }
