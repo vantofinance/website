@@ -29,7 +29,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
           // which triggers a duplicate-key warning in the LoginModal.
           walletList: ["detected_solana_wallets", "wallet_connect_qr_solana"],
         },
-        loginMethods: ["email", "wallet", "google", "twitter"],
+        // Only list methods that are actually enabled in your Privy
+        // dashboard (Authentication → Login methods). Listing a method that
+        // isn't enabled (e.g. Google, Twitter) makes Privy reject clicks with
+        // "Login with X not allowed" and can also surface duplicate-key
+        // warnings inside the LoginModal. Re-add entries here after enabling
+        // them in the dashboard.
+        loginMethods: ["email", "wallet"],
         embeddedWallets: {
           solana: { createOnLogin: "users-without-wallets" },
         },
