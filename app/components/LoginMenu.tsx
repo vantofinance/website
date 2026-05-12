@@ -1,12 +1,12 @@
 "use client";
 
-import { usePrivy } from "@privy-io/react-auth";
+import { useLogin, usePrivy } from "@privy-io/react-auth";
 import {
   useCreateWallet as useCreateSolanaWallet,
   useWallets as useSolanaWallets,
 } from "@privy-io/react-auth/solana";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CloseIcon } from "./icons";
 import { connectPhantom, getPhantomProvider } from "@/lib/wallet/phantom";
 
@@ -22,9 +22,77 @@ export function LoginMenu({ open, onClose }: Props) {
   const [busy, setBusy] = useState<"phantom" | "privy" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const initialFocusRef = useRef<HTMLButtonElement>(null);
-  const { authenticated, getAccessToken, login, ready } = usePrivyOptional();
+  const { authenticated, getAccessToken, ready } = usePrivyOptional();
   const solana = useSolanaWalletsOptional();
   const createSolanaWallet = useCreateSolanaWalletOptional();
+
+  // Stable refs so the Privy onComplete callback (fixed at hook init) can
+  // read the latest values without re-binding.
+  const getAccessTokenRef = useRef(getAccessToken);
+  const createSolanaWalletRef = useRef(createSolanaWallet);
+  const solanaWalletsRef = useRef(solana.wallets);
+  useEffect(() => {
+    getAccessTokenRef.current = getAccessToken;
+  }, [getAccessToken]);
+  useEffect(() => {
+    createSolanaWalletRef.current = createSolanaWallet;
+  }, [createSolanaWallet]);
+  useEffect(() => {
+    solanaWalletsRef.current = solana.wallets;
+  }, [solana.wallets]);
+
+  const completePrivySignIn = useCallback(async () => {
+    try {
+      if (
+        solanaWalletsRef.current.length === 0 &&
+        createSolanaWalletRef.current
+      ) {
+        try {
+          await createSolanaWalletRef.current();
+        } catch (e) {
+          if (process.env.NODE_ENV !== "production") {
+            console.warn("[vanto] createSolanaWallet:", e);
+          }
+        }
+      }
+
+      const token = await getAccessTokenRef.current();
+      if (!token) throw new Error("Could not get Privy access token.");
+
+      const res = await fetch("/api/auth/privy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accessToken: token }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Sign-in failed.");
+
+      onClose();
+      const target = data.user?.username ? "/" : "/profile";
+      router.push(target);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sign-in failed.");
+    } finally {
+      setBusy(null);
+    }
+  }, [onClose, router]);
+
+  const { login: privyLogin } = useLoginOptional({
+    onComplete: () => {
+      void completePrivySignIn();
+    },
+    onError: (err: unknown) => {
+      setError(
+        err instanceof Error
+          ? err.message
+          : typeof err === "string"
+            ? err
+            : "Privy sign-in failed.",
+      );
+      setBusy(null);
+    },
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -93,41 +161,15 @@ export function LoginMenu({ open, onClose }: Props) {
     setBusy("privy");
     setError(null);
     try {
-      if (!authenticated) {
-        await login();
+      if (authenticated) {
+        // Already signed in to Privy — just finish the server handshake.
+        await completePrivySignIn();
+        return;
       }
-
-      // Make sure a Solana wallet exists on this Privy account before we ask
-      // the server to verify — otherwise the server will reject with "no
-      // Solana wallet on this Privy account."
-      if (solana.wallets.length === 0 && createSolanaWallet) {
-        try {
-          await createSolanaWallet();
-        } catch (e) {
-          // ignore "already has an embedded wallet" — we'll let the server
-          // recheck the account below
-          if (process.env.NODE_ENV !== "production") {
-            console.warn("[vanto] createSolanaWallet:", e);
-          }
-        }
-      }
-
-      const token = await getAccessToken();
-      if (!token) throw new Error("Could not get Privy access token.");
-      const res = await fetch("/api/auth/privy", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ accessToken: token }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Sign-in failed.");
-      onClose();
-      const target = data.user?.username ? "/" : "/profile";
-      router.push(target);
-      router.refresh();
+      // Opens the Privy modal; the rest of the flow runs in onComplete.
+      privyLogin();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed.");
-    } finally {
       setBusy(null);
     }
   }
@@ -235,6 +277,26 @@ function useCreateSolanaWalletOptional():
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const { createWallet } = useCreateSolanaWallet();
   return createWallet;
+}
+
+type LoginCallbacks = {
+  onComplete: () => void;
+  onError: (err: unknown) => void;
+};
+
+function useLoginOptional(callbacks: LoginCallbacks): {
+  login: () => void;
+} {
+  if (!PRIVY_ENABLED) {
+    return {
+      login: () => {
+        callbacks.onError(new Error("Privy is not configured."));
+      },
+    };
+  }
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const { login } = useLogin(callbacks);
+  return { login: () => login() };
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
